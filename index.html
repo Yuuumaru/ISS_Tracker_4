@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CORE SYSTEM // ORBITAL SATELLITE TRACKER</title>
-    <!-- Leaflet.js のスタイルシート -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -18,7 +17,6 @@
             flex-direction: column;
             padding: 10px;
         }
-        /* サイバーグリッド背景 */
         body::before {
             content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background-image: linear-gradient(rgba(12,24,34,0.3) 1px, transparent 1px),
@@ -33,29 +31,33 @@
         h1 { color: #00ff82; font-size: 1.2rem; }
         #clock-panel { text-align: right; color: #00f0ff; }
         #time { font-size: 1.2rem; color: #ebf5ff; }
-        
-        /* メインコンテンツ配置 */
+
         .container { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-        
-        /* 共通ウィンドウ枠 */
+
         .window {
-            background: #08111a; border: 1px solid #005ah0; position: relative;
+            background: #08111a; border: 1px solid #005aa0; position: relative;
             box-shadow: 0 0 10px rgba(0,90,220,0.15);
         }
-        .window::before { content: "// " attr(data-title) " //"; position: absolute; top: -10px; left: 10px; background: #040a0f; color: #00f0ff; font-size: 10px; padding: 0 5px; z-index: 10; }
-        
+        .window::before {
+            content: "// " attr(data-title) " //"; position: absolute; top: -10px; left: 10px;
+            background: #040a0f; color: #00f0ff; font-size: 10px; padding: 0 5px; z-index: 1000;
+        }
+
         #main-map { flex: 1.5; min-height: 0; }
 
-        /* 下段エリア */
+        /* メイン地図を近未来ダークHUD風に加工 */
+        #main-map .leaflet-tile-pane {
+            filter: invert(100%) hue-rotate(180deg) brightness(0.72) contrast(1.15) saturate(0.85);
+        }
+
         .lower-panels { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; min-height: 0; }
         .panel-block { padding: 10px; display: flex; flex-direction: column; justify-content: space-around; font-size: 12px; }
         .geo-val { font-size: 1.4rem; font-weight: bold; color: #fff; }
         .label { color: #00f0ff; font-size: 10px; }
 
-        /* サテライト画像ウインドウ */
         #satellite-box { position: relative; display: flex; justify-content: center; align-items: center; background: #0a141e; overflow: hidden; }
         #sub-map { width: 100%; height: 100%; }
-        
+
         #img-toggle {
             position: absolute; top: 8px; right: 8px; z-index: 1000;
             background: #0f1e2d; border: 1px solid #00ff82; color: #00ff82;
@@ -65,38 +67,27 @@
         #disabled-msg { display: none; color: #646e78; font-size: 12px; position: absolute; }
 
         .leaflet-control-attribution, .leaflet-control-zoom { display: none !important; }
-        
-        /* ==========================================
-           📱 スマホ・タブレット【横向き】用の最適化
-           ========================================== */
+
         @media (max-height: 500px) and (orientation: landscape) {
             body { padding: 5px; }
             header { margin-bottom: 5px; padding-bottom: 2px; }
             h1 { font-size: 0.9rem; }
             #time { font-size: 0.9rem; }
-            
-            /* 画面を左右に2分割する */
             .container { flex-direction: row; }
-            
-            /* 左側：メインマップを広く確保 */
             #main-map { flex: 1.4; height: 100%; }
-            
-            /* 右側：インフォメーションを縦1列のグリッドにする */
-            .lower-panels { 
-                flex: 1; 
-                grid-template-columns: 1fr; 
-                grid-template-rows: 1fr 1.2fr 1fr; /* 中央の画像枠を少し広めに */
-                gap: 8px; 
+            .lower-panels {
+                flex: 1;
+                grid-template-columns: 1fr;
+                grid-template-rows: 1fr 1.2fr 1fr;
+                gap: 8px;
                 height: 100%;
-                overflow-y: auto; /* 万が一はみ出してもスクロール可能に */
+                overflow-y: auto;
             }
-            
             .panel-block { padding: 6px; }
             .geo-val { font-size: 1.1rem; }
             #satellite-box { height: 100%; }
         }
 
-        /* 📱 スマホ【縦向き】の時は以前のまま縦並び */
         @media (max-width: 500px) and (orientation: portrait) {
             .lower-panels { grid-template-columns: 1fr; overflow-y: auto; }
             body { overflow: auto; }
@@ -111,17 +102,14 @@
         <h1>CORE SYSTEM // ORBITAL SATELLITE TRACKER</h1>
         <div id="clock-panel">
             <div id="time">00:00:00</div>
-            <div id="date" style="font-size: 12px;">2026-07-13 [UTC+9]</div>
+            <div id="date" style="font-size: 12px;">----/--/-- [UTC+9]</div>
         </div>
     </header>
 
     <div class="container">
-        <!-- 上段地図 -->
         <div id="main-map" class="window" data-title="GLOBAL ORBITAL PROJECTION MAP"></div>
 
-        <!-- 下段エリア -->
         <div class="lower-panels">
-            <!-- 左ブロック -->
             <div class="window panel-block" data-title="POSITION DATA">
                 <div>
                     <span class="label">LATITUDE</span>
@@ -133,20 +121,18 @@
                 </div>
             </div>
 
-            <!-- 中央ブロック（トグル付き画像枠） -->
             <div id="satellite-box" class="window" data-title="LIVE SATELLITE IMAGE STATUS">
                 <button id="img-toggle">IMG: ON</button>
                 <div id="sub-map"></div>
                 <div id="disabled-msg">FEED DISABLED</div>
             </div>
 
-            <!-- 右ブロック -->
             <div class="window panel-block" data-title="TELEMETRY">
                 <div>
                     <span class="label">LONGITUDE</span>
                     <div id="lon-val" class="geo-val">0.0000° E</div>
                 </div>
-                <div style="color: #005ah0;">
+                <div style="color: #005aa0;">
                     <span class="label" style="color: #00f0ff;">LINK STATUS</span>
                     <div style="color: #00ff82; font-weight: bold;">● ONLINE</div>
                     <div style="font-size: 11px; margin-top: 2px;">ALTITUDE: ~420 km<br>VELOCITY: ~27,600 km/h</div>
@@ -155,32 +141,34 @@
         </div>
     </div>
 
-    <!-- Leaflet.js のスクリプト -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-        // --- app.js の内容をここに統合 ---
-
-        // --- 時計機能 ---
         function updateClock() {
             const now = new Date();
-            // UTC+9 に調整
-            now.setHours(now.getHours() + 9);
-            document.getElementById('time').textContent = now.toTimeString().split(' ')[0];
-            document.getElementById('date').textContent = now.toISOString().split('T')[0] + " [UTC+9]";
+            const jst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
+            const y = jst.getFullYear();
+            const m = String(jst.getMonth() + 1).padStart(2, '0');
+            const d = String(jst.getDate()).padStart(2, '0');
+            const hh = String(jst.getHours()).padStart(2, '0');
+            const mm = String(jst.getMinutes()).padStart(2, '0');
+            const ss = String(jst.getSeconds()).padStart(2, '0');
+            document.getElementById('time').textContent = `${hh}:${mm}:${ss}`;
+            document.getElementById('date').textContent = `${y}-${m}-${d} [UTC+9]`;
         }
         setInterval(updateClock, 1000);
-        updateClock(); // 初回実行
+        updateClock();
 
-        // --- マップ初期化 ---
-        // 上段のメイン世界地図（ダークテーマ風）
         const mainMap = L.map('main-map', { center: [0, 0], zoom: 2 });
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(mainMap);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19
+        }).addTo(mainMap);
 
-        // 下段中央のサテライトマップ（衛星写真）
-        const subMap = L.map('sub-map', { center: [0, 0], zoom: 4, zoomControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false });
+        const subMap = L.map('sub-map', {
+            center: [0, 0], zoom: 4,
+            zoomControl: false, dragging: false, touchZoom: false, scrollWheelZoom: false, doubleClickZoom: false
+        });
         L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}').addTo(subMap);
 
-        // マーカーと軌道サークル
         const issIcon = L.divIcon({
             className: 'iss-marker',
             html: '<div style="width:12px; height:12px; background:#ff0050; border:2px solid #fff; border-radius:50%; box-shadow:0 0 10px #ff0050;"></div>',
@@ -189,7 +177,6 @@
         const marker = L.marker([0, 0], { icon: issIcon }).addTo(mainMap);
         const fovCircle = L.circle([0, 0], { radius: 500000, color: '#00f0ff', weight: 1, fillOpacity: 0.15 }).addTo(mainMap);
 
-        // --- 画像ON/OFF切り替えロジック ---
         const toggleBtn = document.getElementById('img-toggle');
         const subMapDiv = document.getElementById('sub-map');
         const disabledMsg = document.getElementById('disabled-msg');
@@ -210,7 +197,6 @@
             }
         });
 
-        // --- エリア判定（簡易版） ---
         function getZoneName(lat, lon) {
             if (lat > 10 && lat < 75 && lon > 60 && lon < 150) return "ASIA / アジアンセクター";
             if (lat > 35 && lat < 70 && lon > -10 && lon < 60) return "EUROPE / 欧州セクター";
@@ -221,7 +207,6 @@
             return "OCEANUS / 海洋セクター";
         }
 
-        // --- ISSデータリアルタイム取得（5秒ごと） ---
         async function fetchISS() {
             try {
                 const response = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
@@ -229,25 +214,21 @@
                 const lat = parseFloat(data.latitude);
                 const lon = parseFloat(data.longitude);
 
-                // UI文字更新
                 document.getElementById('lat-val').textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}`;
                 document.getElementById('lon-val').textContent = `${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
                 document.getElementById('zone-val').textContent = getZoneName(lat, lon);
 
-                // マップ位置更新
                 const pos = [lat, lon];
                 marker.setLatLng(pos);
                 fovCircle.setLatLng(pos);
                 mainMap.panTo(pos);
-                subMap.setView(pos, 4); // サテライト画像も追従
-
+                subMap.setView(pos, 4);
             } catch (error) {
                 console.error("ISSデータ取得失敗:", error);
                 document.getElementById('zone-val').textContent = "CONNECTION ERROR";
             }
         }
 
-        // 初回実行と定期ループ
         fetchISS();
         setInterval(fetchISS, 5000);
     </script>
