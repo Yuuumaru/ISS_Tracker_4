@@ -1,601 +1,1871 @@
 <!DOCTYPE html>
+
 <html lang="ja">
+
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CORE SYSTEM // ORBITAL SATELLITE TRACKER</title>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            background-color: #040a0f;
-            color: #ebf5ff;
-            font-family: 'Consolas', 'MS Gothic', monospace;
-            overflow: hidden;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            padding: 10px;
-        }
-        body::before {
-            content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background-image: linear-gradient(rgba(12,24,34,0.3) 1px, transparent 1px),
-                             linear-gradient(90deg, rgba(12,24,34,0.3) 1px, transparent 1px);
-            background-size: 32px 32px; z-index: -1;
-        }
-        header {
-            display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 2px solid #00ff82; padding-bottom: 5px; margin-bottom: 10px;
-            flex-shrink: 0;
-        }
-        h1 { color: #00ff82; font-size: 1.2rem; }
-        .header-meta { display: flex; align-items: center; gap: 14px; }
-        .solar-pill {
-            font-size: 11px; padding: 2px 8px; border: 1px solid #00f0ff;
-            color: #00f0ff; background: rgba(0, 240, 255, 0.08);
-        }
-        .solar-pill.night {
-            border-color: #ffaa00; color: #ffcc55; background: rgba(255, 170, 0, 0.1);
-        }
-        #clock-panel { text-align: right; color: #00f0ff; }
-        #time { font-size: 1.2rem; color: #ebf5ff; }
 
-        .container { flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+<meta charset="UTF-8">
 
-        .window {
-            background: #08111a; border: 1px solid #005aa0; position: relative;
-            box-shadow: 0 0 10px rgba(0,90,220,0.15);
-        }
-        .window::before {
-            content: "// " attr(data-title) " //"; position: absolute; top: -10px; left: 10px;
-            background: #040a0f; color: #00f0ff; font-size: 10px; padding: 0 5px; z-index: 1000;
-        }
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        #main-map { flex: 1.5; min-height: 0; }
+<meta name="theme-color" content="#040a0f">
 
-        #main-map .leaflet-tile-pane {
-            filter: invert(100%) hue-rotate(180deg) brightness(0.72) contrast(1.15) saturate(0.85);
-        }
+<title>CORE SYSTEM // ORBITAL SATELLITE TRACKER</title>
 
-        .map-legend {
-            position: absolute; bottom: 8px; left: 8px; z-index: 1000;
-            background: rgba(4, 10, 15, 0.85); border: 1px solid #163a56;
-            padding: 4px 8px; font-size: 10px; color: #b8d8eb;
-            display: flex; gap: 10px; align-items: center; pointer-events: none;
-        }
-        .legend-item { display: flex; align-items: center; gap: 4px; }
-        .line-past { width: 14px; height: 2px; background: #00ff82; display: inline-block; }
-        .line-pred { width: 14px; height: 0; border-top: 2px dashed #00f0ff; display: inline-block; }
-        .line-term { width: 14px; height: 2px; background: #ffaa00; display: inline-block; }
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
-        .lower-panels { flex: 1; display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 10px; min-height: 0; }
-        .panel-block { padding: 10px; display: flex; flex-direction: column; justify-content: space-around; font-size: 12px; }
-        .geo-val { font-size: 1.35rem; font-weight: bold; color: #fff; }
-        .label { color: #00f0ff; font-size: 10px; }
+<style>
 
-        /* サテライト・モニタ枠 */
-        #satellite-box { position: relative; display: flex; justify-content: center; align-items: center; background: #0a141e; overflow: hidden; }
-        #sub-map { width: 100%; height: 100%; transition: filter 0.3s ease; }
-        #sub-map.night-dim { filter: brightness(0.45) contrast(1.2) hue-rotate(15deg); }
+* {
 
-        #sub-crosshair {
-            position: absolute; inset: 0; pointer-events: none; z-index: 900;
-        }
-        #sub-crosshair::before {
-            content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px;
-            background: rgba(0, 240, 255, 0.25);
-        }
-        #sub-crosshair::after {
-            content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 1px;
-            background: rgba(0, 240, 255, 0.25);
-        }
+    box-sizing: border-box;
 
-        .sub-controls {
-            position: absolute; top: 8px; right: 8px; z-index: 1000;
-            display: flex; gap: 4px;
-        }
-        .hud-btn {
-            background: rgba(15, 30, 45, 0.92); border: 1px solid #00ff82; color: #00ff82;
-            padding: 2px 6px; font-size: 10px; cursor: pointer; font-weight: bold;
-            font-family: inherit;
-        }
-        .hud-btn.alt { border-color: #00f0ff; color: #00f0ff; }
-        .hud-btn.off { border-color: #ff0050; color: #ff0050; }
+    margin: 0;
 
-        .sub-footer {
-            position: absolute; bottom: 6px; left: 8px; right: 8px; z-index: 1000;
-            display: flex; justify-content: space-between; align-items: center;
-            font-size: 10px; color: #dff2ff; pointer-events: none;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
-        }
+    padding: 0;
 
-        #live-frame {
-            display: none; width: 100%; height: 100%; border: 0; background: #000;
-        }
-        #status-overlay {
-            display: none; position: absolute; inset: 0; z-index: 950;
-            background: rgba(4, 10, 15, 0.88);
-            flex-direction: column; justify-content: center; align-items: center;
-            text-align: center; padding: 12px; gap: 6px;
-        }
-        #status-overlay .st-title { font-size: 13px; font-weight: bold; color: #ffaa00; }
-        #status-overlay .st-sub { font-size: 10px; color: #9ab3c7; }
+}
 
-        .leaflet-control-attribution, .leaflet-control-zoom { display: none !important; }
+:root {
 
-        @media (max-height: 500px) and (orientation: landscape) {
-            body { padding: 5px; }
-            header { margin-bottom: 5px; padding-bottom: 2px; }
-            h1 { font-size: 0.9rem; }
-            #time { font-size: 0.9rem; }
-            .container { flex-direction: row; }
-            #main-map { flex: 1.4; height: 100%; }
-            .lower-panels {
-                flex: 1;
-                grid-template-columns: 1fr;
-                grid-template-rows: 1fr 1.3fr 1fr;
-                gap: 8px;
-                height: 100%;
-                overflow-y: auto;
-            }
-            .panel-block { padding: 6px; }
-            .geo-val { font-size: 1.1rem; }
-            #satellite-box { height: 100%; }
-        }
+    --bg: #040a0f;
 
-        @media (max-width: 640px) and (orientation: portrait) {
-            .header-meta { gap: 6px; }
-            .solar-pill { display: none; }
-            .lower-panels { grid-template-columns: 1fr; overflow-y: auto; }
-            body { overflow: auto; }
-            #main-map { height: 240px; flex: none; }
-            #satellite-box { height: 170px; }
-        }
-    </style>
+    --panel: #08111a;
+
+    --green: #00ff82;
+
+    --cyan: #00f0ff;
+
+    --orange: #ffaa00;
+
+    --text: #ebf5ff;
+
+}
+
+html, body {
+
+    width: 100%;
+
+    min-height: 100%;
+
+}
+
+body {
+
+    background: var(--bg);
+
+    color: var(--text);
+
+    font-family: Consolas, monospace;
+
+    min-height: 100dvh;
+
+    display: flex;
+
+    flex-direction: column;
+
+    padding: clamp(5px, 1vw, 14px);
+
+    overflow-x: hidden;
+
+}
+
+body::before {
+
+    content: "";
+
+    position: fixed;
+
+    inset: 0;
+
+    background-image:
+
+        linear-gradient(rgba(12,24,34,.3) 1px, transparent 1px),
+
+        linear-gradient(90deg, rgba(12,24,34,.3) 1px, transparent 1px);
+
+    background-size: 32px 32px;
+
+    pointer-events: none;
+
+    z-index: -1;
+
+}
+
+header {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    gap: 12px;
+
+    border-bottom: 2px solid var(--green);
+
+    padding-bottom: 8px;
+
+    margin-bottom: 14px;
+
+    flex-shrink: 0;
+
+}
+
+h1 {
+
+    color: var(--green);
+
+    font-size: clamp(.75rem, 1.5vw, 1.4rem);
+
+    overflow-wrap: anywhere;
+
+}
+
+.header-meta {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+}
+
+.solar-pill {
+
+    font-size: clamp(9px, 1vw, 12px);
+
+    padding: 4px 8px;
+
+    border: 1px solid var(--cyan);
+
+    color: var(--cyan);
+
+    white-space: nowrap;
+
+}
+
+.solar-pill.night {
+
+    border-color: var(--orange);
+
+    color: #ffcc55;
+
+}
+
+#clock-panel {
+
+    text-align: right;
+
+    color: var(--cyan);
+
+    white-space: nowrap;
+
+}
+
+#time {
+
+    font-size: clamp(.9rem, 2vw, 1.3rem);
+
+    color: var(--text);
+
+}
+
+#date {
+
+    font-size: clamp(9px, 1vw, 12px);
+
+}
+
+.container {
+
+    flex: 1;
+
+    min-height: 0;
+
+    display: grid;
+
+    grid-template-rows: minmax(300px, 1.5fr) minmax(150px, 1fr);
+
+    gap: 12px;
+
+}
+
+.window {
+
+    background: var(--panel);
+
+    border: 1px solid #005aa0;
+
+    position: relative;
+
+    box-shadow: 0 0 10px rgba(0,90,220,.15);
+
+    min-width: 0;
+
+}
+
+.window::before {
+
+    content: "// " attr(data-title) " //";
+
+    position: absolute;
+
+    top: -9px;
+
+    left: 10px;
+
+    background: var(--bg);
+
+    color: var(--cyan);
+
+    font-size: 10px;
+
+    padding: 0 5px;
+
+    z-index: 1000;
+
+}
+
+#main-map {
+
+    min-height: 0;
+
+    height: 100%;
+
+}
+
+#main-map .leaflet-tile-pane {
+
+    filter: invert(100%) hue-rotate(180deg) brightness(.72) contrast(1.15);
+
+}
+
+.map-legend {
+
+    position: absolute;
+
+    bottom: 8px;
+
+    left: 8px;
+
+    z-index: 1000;
+
+    background: rgba(4,10,15,.9);
+
+    border: 1px solid #163a56;
+
+    padding: 5px 8px;
+
+    font-size: 10px;
+
+    color: #b8d8eb;
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    pointer-events: none;
+
+}
+
+.legend-item {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 4px;
+
+}
+
+.line-past {
+
+    width: 14px;
+
+    height: 2px;
+
+    background: var(--green);
+
+}
+
+.line-pred {
+
+    width: 14px;
+
+    border-top: 2px dashed var(--cyan);
+
+}
+
+.line-term {
+
+    width: 14px;
+
+    height: 2px;
+
+    background: var(--orange);
+
+}
+
+.lower-panels {
+
+    display: grid;
+
+    grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);
+
+    gap: 12px;
+
+    min-height: 0;
+
+}
+
+.panel-block {
+
+    padding: clamp(8px, 1vw, 14px);
+
+    display: flex;
+
+    flex-direction: column;
+
+    justify-content: space-around;
+
+    font-size: 12px;
+
+    gap: 10px;
+
+}
+
+.geo-val {
+
+    font-size: clamp(1rem, 1.8vw, 1.5rem);
+
+    font-weight: bold;
+
+    color: white;
+
+    overflow-wrap: anywhere;
+
+}
+
+.label {
+
+    color: var(--cyan);
+
+    font-size: 10px;
+
+}
+
+#satellite-box {
+
+    position: relative;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    background: #0a141e;
+
+    overflow: hidden;
+
+    min-height: 150px;
+
+}
+
+#sub-map, #live-frame {
+
+    width: 100%;
+
+    height: 100%;
+
+}
+
+#sub-map.night-dim {
+
+    filter: brightness(.45) contrast(1.2);
+
+}
+
+#live-frame {
+
+    display: none;
+
+    border: 0;
+
+    background: black;
+
+}
+
+#sub-crosshair {
+
+    position: absolute;
+
+    inset: 0;
+
+    pointer-events: none;
+
+    z-index: 900;
+
+}
+
+#sub-crosshair::before {
+
+    content: "";
+
+    position: absolute;
+
+    left: 50%;
+
+    top: 0;
+
+    bottom: 0;
+
+    width: 1px;
+
+    background: rgba(0,240,255,.25);
+
+}
+
+#sub-crosshair::after {
+
+    content: "";
+
+    position: absolute;
+
+    top: 50%;
+
+    left: 0;
+
+    right: 0;
+
+    height: 1px;
+
+    background: rgba(0,240,255,.25);
+
+}
+
+.sub-controls {
+
+    position: absolute;
+
+    top: 8px;
+
+    right: 8px;
+
+    z-index: 1000;
+
+    display: flex;
+
+    gap: 4px;
+
+}
+
+.hud-btn {
+
+    background: rgba(15,30,45,.95);
+
+    border: 1px solid var(--green);
+
+    color: var(--green);
+
+    padding: 5px 8px;
+
+    font-size: 10px;
+
+    cursor: pointer;
+
+    font-family: inherit;
+
+    touch-action: manipulation;
+
+}
+
+.hud-btn.alt {
+
+    border-color: var(--cyan);
+
+    color: var(--cyan);
+
+}
+
+.hud-btn.off {
+
+    border-color: #ff0050;
+
+    color: #ff0050;
+
+}
+
+.hud-btn:active {
+
+    background: #16445a;
+
+}
+
+.sub-footer {
+
+    position: absolute;
+
+    bottom: 6px;
+
+    left: 8px;
+
+    right: 8px;
+
+    z-index: 1000;
+
+    display: flex;
+
+    justify-content: space-between;
+
+    gap: 5px;
+
+    font-size: 10px;
+
+    color: white;
+
+    pointer-events: none;
+
+    text-shadow: 0 1px 3px black;
+
+}
+
+#status-overlay {
+
+    display: none;
+
+    position: absolute;
+
+    inset: 0;
+
+    z-index: 950;
+
+    background: rgba(4,10,15,.9);
+
+    flex-direction: column;
+
+    justify-content: center;
+
+    align-items: center;
+
+    text-align: center;
+
+    padding: 12px;
+
+    gap: 8px;
+
+}
+
+.st-title {
+
+    font-size: 13px;
+
+    font-weight: bold;
+
+    color: var(--orange);
+
+}
+
+.st-sub {
+
+    font-size: 10px;
+
+    color: #9ab3c7;
+
+}
+
+.leaflet-control-attribution {
+
+    display: block !important;
+
+    font-size: 9px !important;
+
+}
+
+.leaflet-control-zoom {
+
+    display: none !important;
+
+}
+
+/* タブレット */
+
+@media (min-width: 641px) and (max-width: 1100px) {
+
+    .container {
+
+        grid-template-rows: minmax(350px, 1.5fr) minmax(160px, 1fr);
+
+    }
+
+    .lower-panels {
+
+        grid-template-columns: 1fr 1fr;
+
+    }
+
+    #satellite-box {
+
+        grid-column: 1 / -1;
+
+        min-height: 170px;
+
+    }
+
+}
+
+/* スマートフォン */
+
+@media (max-width: 640px) {
+
+    body {
+
+        min-height: 100dvh;
+
+        overflow-y: auto;
+
+    }
+
+    header {
+
+        align-items: flex-start;
+
+        flex-direction: column;
+
+        gap: 8px;
+
+    }
+
+    .header-meta {
+
+        width: 100%;
+
+        justify-content: space-between;
+
+    }
+
+    .solar-pill {
+
+        font-size: 9px;
+
+    }
+
+    .container {
+
+        display: flex;
+
+        flex-direction: column;
+
+    }
+
+    #main-map {
+
+        height: clamp(260px, 45vh, 420px);
+
+        flex: none;
+
+    }
+
+    .lower-panels {
+
+        display: flex;
+
+        flex-direction: column;
+
+    }
+
+    .panel-block {
+
+        min-height: 130px;
+
+    }
+
+    #satellite-box {
+
+        height: 220px;
+
+        flex: none;
+
+    }
+
+    .geo-val {
+
+        font-size: 1.25rem;
+
+    }
+
+}
+
+/* 小型スマートフォン */
+
+@media (max-width: 380px) {
+
+    h1 {
+
+        font-size: .72rem;
+
+    }
+
+    .map-legend {
+
+        font-size: 8px;
+
+        gap: 5px;
+
+    }
+
+    .hud-btn {
+
+        padding: 4px 5px;
+
+    }
+
+}
+
+/* 横向きスマートフォン */
+
+@media (max-height: 500px) and (orientation: landscape) {
+
+    body {
+
+        overflow: auto;
+
+    }
+
+    header {
+
+        margin-bottom: 6px;
+
+        padding-bottom: 4px;
+
+    }
+
+    .container {
+
+        display: grid;
+
+        grid-template-columns: minmax(0,1.5fr) minmax(180px,1fr);
+
+        grid-template-rows: minmax(300px,1fr);
+
+    }
+
+    #main-map {
+
+        height: 100%;
+
+        min-height: 300px;
+
+    }
+
+    .lower-panels {
+
+        display: flex;
+
+        flex-direction: column;
+
+        overflow-y: auto;
+
+    }
+
+    .panel-block {
+
+        min-height: 110px;
+
+    }
+
+    #satellite-box {
+
+        min-height: 160px;
+
+    }
+
+}
+
+/* 大型ディスプレイ */
+
+@media (min-width: 1600px) {
+
+    body {
+
+        max-width: 2200px;
+
+        margin: 0 auto;
+
+        width: 100%;
+
+    }
+
+    .container {
+
+        grid-template-rows: minmax(500px,2fr) minmax(200px,1fr);
+
+    }
+
+}
+
+</style>
+
 </head>
+
 <body>
 
-    <header>
-        <h1>CORE SYSTEM // ORBITAL SATELLITE TRACKER</h1>
-        <div class="header-meta">
-            <div id="solar-badge" class="solar-pill">SOLAR: CALCULATING</div>
-            <div id="clock-panel">
-                <div id="time">00:00:00</div>
-                <div id="date" style="font-size: 12px;">----/--/-- [UTC+9]</div>
-            </div>
-        </div>
-    </header>
+<header>
 
-    <div class="container">
-        <div id="main-map" class="window" data-title="GLOBAL ORBITAL PROJECTION MAP">
-            <div class="map-legend">
-                <span class="legend-item"><i class="line-past"></i>PAST TRACK</span>
-                <span class="legend-item"><i class="line-pred"></i>PREDICTED (+45m)</span>
-                <span class="legend-item"><i class="line-term"></i>DAY/NIGHT</span>
-            </div>
+    <h1>CORE SYSTEM // ORBITAL SATELLITE TRACKER</h1>
+
+    <div class="header-meta">
+
+        <div id="solar-badge" class="solar-pill">
+
+            SOLAR: CALCULATING
+
         </div>
 
-        <div class="lower-panels">
-            <div class="window panel-block" data-title="POSITION DATA">
-                <div>
-                    <span class="label">LATITUDE</span>
-                    <div id="lat-val" class="geo-val">0.0000° N</div>
-                </div>
-                <div>
-                    <span class="label">CURRENT ZONE PROJECTION</span>
-                    <div id="zone-val" style="color: #00ff82; font-size: 1.05rem;">FETCHING...</div>
-                </div>
-            </div>
+        <div id="clock-panel">
 
-            <div id="satellite-box" class="window" data-title="LIVE SATELLITE IMAGE STATUS">
-                <div class="sub-controls">
-                    <button id="zoom-toggle" class="hud-btn alt" title="ズーム切替">Z4</button>
-                    <button id="mode-toggle" class="hud-btn alt" title="表示モード切替">SAT</button>
-                    <button id="img-toggle" class="hud-btn" title="表示ON/OFF">IMG: ON</button>
-                </div>
-                <div id="sub-map"></div>
-                <iframe id="live-frame" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-                <div id="sub-crosshair"></div>
-                <div id="status-overlay">
-                    <div id="status-title" class="st-title">FEED DISABLED</div>
-                    <div id="status-sub" class="st-sub">STANDBY MODE</div>
-                </div>
-                <div class="sub-footer">
-                    <span id="sub-mode-label">VIEW: ARC-GIS IMAGERY</span>
-                    <span id="sub-illum-label">ILLUM: --</span>
-                </div>
-            </div>
+            <div id="time">00:00:00</div>
 
-            <div class="window panel-block" data-title="TELEMETRY">
-                <div>
-                    <span class="label">LONGITUDE</span>
-                    <div id="lon-val" class="geo-val">0.0000° E</div>
-                </div>
-                <div style="color: #7eb8da;">
-                    <span class="label" style="color: #00f0ff;">LINK STATUS</span>
-                    <div id="link-status" style="color: #00ff82; font-weight: bold;">● ONLINE</div>
-                    <div style="font-size: 11px; margin-top: 2px;">
-                        ALTITUDE: <span id="alt-val">~420 km</span><br>
-                        VELOCITY: <span id="vel-val">~27,600 km/h</span>
-                    </div>
-                </div>
-            </div>
+            <div id="date">----/--/-- [UTC+9]</div>
+
         </div>
+
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
-        // 必要に応じて外部ライブ配信の埋め込みURL（例: YouTubeの /embed/ID ）を設定可能
-        const LIVE_FEED_EMBED_URL = "";
+</header>
 
-        // --- 時計機能 (UTC+9) ---
-        function updateClock() {
-            const now = new Date();
-            const jst = new Date(now.getTime() + (9 * 60 + now.getTimezoneOffset()) * 60000);
-            const y = jst.getFullYear();
-            const m = String(jst.getMonth() + 1).padStart(2, '0');
-            const d = String(jst.getDate()).padStart(2, '0');
-            const hh = String(jst.getHours()).padStart(2, '0');
-            const mm = String(jst.getMinutes()).padStart(2, '0');
-            const ss = String(jst.getSeconds()).padStart(2, '0');
-            document.getElementById('time').textContent = `${hh}:${mm}:${ss}`;
-            document.getElementById('date').textContent = `${y}-${m}-${d} [UTC+9]`;
-        }
-        setInterval(updateClock, 1000);
-        updateClock();
+<div class="container">
 
-        // --- メインマップ初期化 ---
-        const mainMap = L.map('main-map', { center: [0, 0], zoom: 2, worldCopyJump: false });
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            noWrap: true
-        }).addTo(mainMap);
+    <div id="main-map" class="window"
 
-        // 昼夜境界（Terminator）と夜側ポリゴン
-        const nightPolygon = L.polygon([], {
-            color: 'transparent',
-            fillColor: '#02060c',
-            fillOpacity: 0.45,
-            interactive: false
-        }).addTo(mainMap);
+         data-title="GLOBAL ORBITAL PROJECTION MAP">
 
-        const terminatorLine = L.polyline([], {
-            color: '#ffaa00',
-            weight: 1.5,
-            opacity: 0.85,
-            dashArray: '4, 4',
-            interactive: false
-        }).addTo(mainMap);
+        <div class="map-legend">
 
-        // 過去軌道・予測軌道レイヤー
-        const pastTrackLine = L.polyline([], {
-            color: '#00ff82',
-            weight: 2,
-            opacity: 0.85,
-            interactive: false
-        }).addTo(mainMap);
+            <span class="legend-item">
 
-        const predTrackLine = L.polyline([], {
-            color: '#00f0ff',
-            weight: 2,
-            opacity: 0.85,
-            dashArray: '6, 6',
-            interactive: false
-        }).addTo(mainMap);
+                <i class="line-past"></i>PAST TRACK
 
-        // ISSマーカーと観測範囲サークル
-        const issIcon = L.divIcon({
-            className: 'iss-marker',
-            html: '<div style="width:12px; height:12px; background:#ff0050; border:2px solid #fff; border-radius:50%; box-shadow:0 0 10px #ff0050;"></div>',
-            iconSize: [12, 12]
-        });
-        const marker = L.marker([0, 0], { icon: issIcon, zIndexOffset: 500 }).addTo(mainMap);
-        const fovCircle = L.circle([0, 0], { radius: 500000, color: '#00f0ff', weight: 1, fillOpacity: 0.15 }).addTo(mainMap);
+            </span>
 
-        // --- 下部サテライトマップ初期化 ---
-        const zooms = [3, 4, 5];
-        let zoomIndex = 1; // デフォルト Z4
-        const subMap = L.map('sub-map', {
-            center: [0, 0], zoom: zooms[zoomIndex],
-            zoomControl: false, dragging: false, touchZoom: false,
-            scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false
-        });
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}').addTo(subMap);
+            <span class="legend-item">
 
-        // --- 太陽位置・昼夜境界計算 ---
-        function getSunPosition(date = new Date()) {
-            const startOfYear = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-            const dayOfYear = (date - startOfYear) / 86400000;
-            const utcHours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+                <i class="line-pred"></i>PREDICTED (+45m)
 
-            // 太陽赤緯（約±23.44°）
-            const declinationDeg = 23.44 * Math.sin((2 * Math.PI / 365.24) * (dayOfYear - 81));
-            const declinationRad = declinationDeg * Math.PI / 180;
+            </span>
 
-            // 南中経度（UTC 12:00 が経度 0°）
-            let sunLon = -(utcHours - 12) * 15;
-            if (sunLon > 180) sunLon -= 360;
-            if (sunLon < -180) sunLon += 360;
+            <span class="legend-item">
 
-            return { lat: declinationDeg, latRad: declinationRad, lon: sunLon };
-        }
+                <i class="line-term"></i>DAY/NIGHT
 
-        function isPointInDaylight(latDeg, lonDeg, sun) {
-            const toRad = d => d * Math.PI / 180;
-            const dLon = toRad(lonDeg - sun.lon);
-            const latRad = toRad(latDeg);
-            const cosZenith = Math.sin(latRad) * Math.sin(sun.latRad) +
-                              Math.cos(latRad) * Math.cos(sun.latRad) * Math.cos(dLon);
-            // 太陽天頂角が90°未満（わずかな薄明を含め -0.05 程度）を昼側とする
-            return cosZenith > -0.05;
-        }
+            </span>
 
-        function updateDayNightTerminator() {
-            const now = new Date();
-            const sun = getSunPosition(now);
-            const termPoints = [];
-            const nightPolyPoints = [];
+        </div>
 
-            const tanDec = Math.tan(sun.latRad || 1e-6);
+    </div>
 
-            for (let lon = -180; lon <= 180; lon += 2) {
-                const dLonRad = (lon - sun.lon) * Math.PI / 180;
-                let termLatDeg = Math.atan(-Math.cos(dLonRad) / tanDec) * 180 / Math.PI;
-                if (Number.isNaN(termLatDeg)) termLatDeg = 0;
-                termLatDeg = Math.max(-85, Math.min(85, termLatDeg));
-                termPoints.push([termLatDeg, lon]);
-            }
+    <div class="lower-panels">
 
-            // 太陽が北半球にあるときは南極側を夜側、南半球にあるときは北極側を夜側としてポリゴンを構成
-            const darkPoleLat = sun.lat >= 0 ? -85 : 85;
-            nightPolyPoints.push([darkPoleLat, -180]);
-            for (const pt of termPoints) {
-                nightPolyPoints.push(pt);
-            }
-            nightPolyPoints.push([darkPoleLat, 180]);
+        <div class="window panel-block" data-title="POSITION DATA">
 
-            terminatorLine.setLatLngs(termPoints);
-            nightPolygon.setLatLngs(nightPolyPoints);
-            return sun;
-        }
+            <div>
 
-        // --- 軌道計算・日付変更線分割 ---
-        const pastHistory = [];
-        const MAX_HISTORY = 120;
+                <span class="label">LATITUDE</span>
 
-        function splitAntimeridianSegments(points) {
-            if (!points || points.length === 0) return [];
-            const segments = [];
-            let current = [points[0]];
+                <div id="lat-val" class="geo-val">0.0000° N</div>
 
-            for (let i = 1; i < points.length; i++) {
-                const prev = points[i - 1];
-                const curr = points[i];
-                if (Math.abs(curr[1] - prev[1]) > 180) {
-                    if (current.length > 0) segments.push(current);
-                    current = [curr];
-                } else {
-                    current.push(curr);
-                }
-            }
-            if (current.length > 0) segments.push(current);
-            return segments;
-        }
+            </div>
 
-        function computePredictedTrack(latDeg, lonDeg, minutesAhead = 45, stepSec = 60) {
-            const inclinationDeg = 51.64;
-            const periodSec = 92.65 * 60; // 約92.65分で1周
-            const omega = (2 * Math.PI) / periodSec;
-            const earthRotDegPerSec = 360 / 86164.09; // 恒星日基準の地球自転
+            <div>
 
-            const iRad = inclinationDeg * Math.PI / 180;
-            const latRad = Math.max(-iRad + 1e-4, Math.min(iRad - 1e-4, latDeg * Math.PI / 180));
+                <span class="label">CURRENT ZONE PROJECTION</span>
 
-            // 現在の軌道位相 u (昇交点からの引数)
-            let sinU = Math.sin(latRad) / Math.sin(iRad);
-            sinU = Math.max(-1, Math.min(1, sinU));
-            let u0 = Math.asin(sinU);
+                <div id="zone-val" style="color:#00ff82">
 
-            // 緯度変化率から上昇中か下降中かを推定
-            const prevPt = pastHistory.length >= 2 ? pastHistory[pastHistory.length - 2] : null;
-            const isDescending = prevPt ? (latDeg < prevPt[0]) : (lonDeg > 0 && Math.abs(latDeg) > 20);
-            if (isDescending) {
-                u0 = Math.PI - u0;
-            }
+                    FETCHING...
 
-            const points = [];
-            for (let dt = 0; dt <= minutesAhead * 60; dt += stepSec) {
-                const u = u0 + omega * dt;
-                const predLatRad = Math.asin(Math.sin(iRad) * Math.sin(u));
-                const dLonRad = Math.atan2(Math.cos(iRad) * Math.sin(u), Math.cos(u));
-                let predLonDeg = lonDeg + (dLonRad * 180 / Math.PI) - (earthRotDegPerSec * dt);
+                </div>
 
-                predLonDeg = ((predLonDeg + 180) % 360 + 360) % 360 - 180;
-                points.push([predLatRad * 180 / Math.PI, predLonDeg]);
-            }
-            return splitAntimeridianSegments(points);
-        }
+            </div>
 
-        // --- 下部パネル状態管理（IMG ON/OFF・ズーム・モード・昼夜） ---
-        let showSatellite = true;
-        let viewMode = "SAT"; // "SAT" | "LIVE" | "STATUS"
-        let currentDaylight = true;
+        </div>
 
-        const toggleBtn = document.getElementById('img-toggle');
-        const zoomBtn = document.getElementById('zoom-toggle');
-        const modeBtn = document.getElementById('mode-toggle');
-        const subMapDiv = document.getElementById('sub-map');
-        const liveFrame = document.getElementById('live-frame');
-        const statusOverlay = document.getElementById('status-overlay');
-        const statusTitle = document.getElementById('status-title');
-        const statusSub = document.getElementById('status-sub');
-        const subModeLabel = document.getElementById('sub-mode-label');
-        const subIllumLabel = document.getElementById('sub-illum-label');
+        <div id="satellite-box" class="window"
 
-        function renderSatellitePanel() {
-            const z = zooms[zoomIndex];
-            zoomBtn.textContent = `Z${z}`;
-            subMap.setZoom(z);
+             data-title="LIVE SATELLITE IMAGE STATUS">
 
-            if (currentDaylight) {
-                subMapDiv.classList.remove('night-dim');
-                subIllumLabel.textContent = "ILLUM: DAYLIGHT";
-                subIllumLabel.style.color = "#00ff82";
-            } else {
-                subMapDiv.classList.add('night-dim');
-                subIllumLabel.textContent = "ILLUM: NIGHT / ECLIPSE";
-                subIllumLabel.style.color = "#ffcc55";
-            }
+            <div class="sub-controls">
 
-            if (!showSatellite) {
-                toggleBtn.textContent = "IMG: OFF";
-                toggleBtn.classList.add('off');
-                subMapDiv.style.visibility = "hidden";
-                liveFrame.style.display = "none";
-                statusOverlay.style.display = "flex";
-                statusTitle.textContent = "FEED DISABLED";
-                statusSub.textContent = "CLICK [IMG: OFF] TO RESTORE MONITORING";
-                subModeLabel.textContent = "VIEW: DISABLED";
-                return;
-            }
+                <button id="zoom-toggle" class="hud-btn alt">Z4</button>
 
-            toggleBtn.textContent = "IMG: ON";
-            toggleBtn.classList.remove('off');
+                <button id="mode-toggle" class="hud-btn alt">SAT</button>
 
-            if (viewMode === "SAT") {
-                subMapDiv.style.visibility = "visible";
-                liveFrame.style.display = "none";
-                statusOverlay.style.display = "none";
-                subModeLabel.textContent = currentDaylight ? "VIEW: ARC-GIS IMAGERY" : "VIEW: NIGHT DIMMED IMAGERY";
-            } else if (viewMode === "LIVE") {
-                subMapDiv.style.visibility = "hidden";
-                if (LIVE_FEED_EMBED_URL) {
-                    if (liveFrame.src !== LIVE_FEED_EMBED_URL) {
-                        liveFrame.src = LIVE_FEED_EMBED_URL;
-                    }
-                    liveFrame.style.display = "block";
-                    statusOverlay.style.display = "none";
-                    subModeLabel.textContent = "VIEW: LIVE CAMERA STREAM";
-                } else {
-                    liveFrame.style.display = "none";
-                    statusOverlay.style.display = "flex";
-                    statusTitle.textContent = currentDaylight ? "LIVE STREAM UNCONFIGURED" : "ECLIPSE DARKOUT (NIGHT PASS)";
-                    statusSub.textContent = currentDaylight
-                        ? "SET LIVE_FEED_EMBED_URL IN CODE TO EMBED STREAM"
-                        : "ISS IS ON NIGHT SIDE // EXTERNAL CAMERAS DARK";
-                    subModeLabel.textContent = "VIEW: LIVE FEED STANDBY";
-                }
-            } else if (viewMode === "STATUS") {
-                subMapDiv.style.visibility = "hidden";
-                liveFrame.style.display = "none";
-                statusOverlay.style.display = "flex";
-                statusTitle.textContent = currentDaylight ? "SOLAR ILLUMINATION: ACTIVE" : "ORBITAL NIGHT / ECLIPSE MODE";
-                statusSub.textContent = currentDaylight
-                    ? "SURFACE IMAGING OPTIMAL // TELEMETRY NOMINAL"
-                    : "LOW LIGHT PASS // EXPECT DARK VIDEO ON NIGHT SIDE";
-                subModeLabel.textContent = "VIEW: ORBITAL STATUS";
-            }
-        }
+                <button id="img-toggle" class="hud-btn">IMG: ON</button>
 
-        toggleBtn.addEventListener('click', () => {
-            showSatellite = !showSatellite;
-            renderSatellitePanel();
+            </div>
+
+            <div id="sub-map"></div>
+
+            <iframe id="live-frame"
+
+                allow="autoplay; encrypted-media"
+
+                allowfullscreen>
+
+            </iframe>
+
+            <div id="sub-crosshair"></div>
+
+            <div id="status-overlay">
+
+                <div id="status-title" class="st-title">
+
+                    FEED DISABLED
+
+                </div>
+
+                <div id="status-sub" class="st-sub">
+
+                    STANDBY MODE
+
+                </div>
+
+            </div>
+
+            <div class="sub-footer">
+
+                <span id="sub-mode-label">VIEW: ARC-GIS IMAGERY</span>
+
+                <span id="sub-illum-label">ILLUM: --</span>
+
+            </div>
+
+        </div>
+
+        <div class="window panel-block" data-title="TELEMETRY">
+
+            <div>
+
+                <span class="label">LONGITUDE</span>
+
+                <div id="lon-val" class="geo-val">0.0000° E</div>
+
+            </div>
+
+            <div>
+
+                <span class="label">LINK STATUS</span>
+
+                <div id="link-status" style="color:#00ff82">
+
+                    ● ONLINE
+
+                </div>
+
+                <div style="font-size:11px;margin-top:5px">
+
+                    ALTITUDE:
+
+                    <span id="alt-val">~420 km</span>
+
+                    <br>
+
+                    VELOCITY:
+
+                    <span id="vel-val">~27,600 km/h</span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+"use strict";
+
+const LIVE_FEED_EMBED_URL = "";
+
+const $ = id => document.getElementById(id);
+
+/* 時計 */
+
+function updateClock() {
+
+    const now = new Date();
+
+    $("time").textContent =
+
+        now.toLocaleTimeString("ja-JP", {
+
+            timeZone: "Asia/Tokyo",
+
+            hour12: false
+
         });
 
-        zoomBtn.addEventListener('click', () => {
-            zoomIndex = (zoomIndex + 1) % zooms.length;
-            renderSatellitePanel();
-        });
+    $("date").textContent =
 
-        modeBtn.addEventListener('click', () => {
-            const order = ["SAT", "LIVE", "STATUS"];
-            viewMode = order[(order.indexOf(viewMode) + 1) % order.length];
-            modeBtn.textContent = viewMode;
-            renderSatellitePanel();
-        });
+        now.toLocaleDateString("ja-JP", {
 
-        // --- エリア判定（簡易版） ---
-        function getZoneName(lat, lon) {
-            if (lat > 10 && lat < 75 && lon > 60 && lon < 150) return "ASIA / アジアンセクター";
-            if (lat > 35 && lat < 70 && lon > -10 && lon < 60) return "EUROPE / 欧州セクター";
-            if (lat > 15 && lat < 75 && lon > -168 && lon < -50) return "NORTH AMERICA / 北米セクター";
-            if (lat > -55 && lat < 15 && lon > -85 && lon < -35) return "SOUTH AMERICA / 南米セクター";
-            if (lat > -35 && lat < 35 && lon > -20 && lon < 50) return "AFRICA / アフリカセクター";
-            if (lat > -45 && lat < -10 && lon > 110 && lon < 155) return "AUSTRALIA / 豪州セクター";
-            return "OCEANUS / 海洋セクター";
+            timeZone: "Asia/Tokyo"
+
+        }) + " [UTC+9]";
+
+}
+
+updateClock();
+
+setInterval(updateClock, 1000);
+
+/* メインマップ */
+
+const mainMap = L.map("main-map", {
+
+    center: [0, 0],
+
+    zoom: 2,
+
+    worldCopyJump: false
+
+});
+
+L.tileLayer(
+
+    "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+
+    {
+
+        maxZoom: 19,
+
+        noWrap: true
+
+    }
+
+).addTo(mainMap);
+
+/* 昼夜表示 */
+
+const nightPolygon = L.polygon([], {
+
+    color: "transparent",
+
+    fillColor: "#02060c",
+
+    fillOpacity: .45,
+
+    interactive: false
+
+}).addTo(mainMap);
+
+const terminatorLine = L.polyline([], {
+
+    color: "#ffaa00",
+
+    weight: 1.5,
+
+    dashArray: "4,4",
+
+    interactive: false
+
+}).addTo(mainMap);
+
+/* 軌道 */
+
+const pastTrackLine = L.polyline([], {
+
+    color: "#00ff82",
+
+    weight: 2,
+
+    interactive: false
+
+}).addTo(mainMap);
+
+const predTrackLine = L.polyline([], {
+
+    color: "#00f0ff",
+
+    weight: 2,
+
+    dashArray: "6,6",
+
+    interactive: false
+
+}).addTo(mainMap);
+
+/* ISSマーカー */
+
+const issIcon = L.divIcon({
+
+    className: "iss-marker",
+
+    html: `
+
+        <div style="
+
+            width:12px;
+
+            height:12px;
+
+            background:#ff0050;
+
+            border:2px solid white;
+
+            border-radius:50%;
+
+            box-shadow:0 0 10px #ff0050;">
+
+        </div>
+
+    `,
+
+    iconSize: [12,12]
+
+});
+
+const marker = L.marker([0,0], {
+
+    icon: issIcon
+
+}).addTo(mainMap);
+
+const fovCircle = L.circle([0,0], {
+
+    radius: 500000,
+
+    color: "#00f0ff",
+
+    weight: 1,
+
+    fillOpacity: .15
+
+}).addTo(mainMap);
+
+/* サブマップ */
+
+const zooms = [3,4,5];
+
+let zoomIndex = 1;
+
+const subMap = L.map("sub-map", {
+
+    center: [0,0],
+
+    zoom: 4,
+
+    zoomControl: false,
+
+    dragging: false,
+
+    touchZoom: false,
+
+    scrollWheelZoom: false,
+
+    doubleClickZoom: false,
+
+    boxZoom: false,
+
+    keyboard: false
+
+});
+
+L.tileLayer(
+
+    "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+
+    {
+
+        maxZoom: 19
+
+    }
+
+).addTo(subMap);
+
+/* 太陽位置 */
+
+function getSunPosition(date = new Date()) {
+
+    const start = new Date(
+
+        Date.UTC(date.getUTCFullYear(),0,1)
+
+    );
+
+    const day =
+
+        (date - start) / 86400000;
+
+    const hours =
+
+        date.getUTCHours() +
+
+        date.getUTCMinutes()/60 +
+
+        date.getUTCSeconds()/3600;
+
+    const declination =
+
+        23.44 * Math.sin(
+
+            2*Math.PI/365.24*(day-81)
+
+        );
+
+    let lon = -(hours-12)*15;
+
+    lon = ((lon+180)%360+360)%360-180;
+
+    return {
+
+        lat: declination,
+
+        latRad: declination*Math.PI/180,
+
+        lon
+
+    };
+
+}
+
+function isPointInDaylight(lat,lon,sun) {
+
+    const rad = Math.PI/180;
+
+    const dLon = (lon-sun.lon)*rad;
+
+    const latRad = lat*rad;
+
+    const cosZenith =
+
+        Math.sin(latRad)*Math.sin(sun.latRad) +
+
+        Math.cos(latRad)*Math.cos(sun.latRad)*
+
+        Math.cos(dLon);
+
+    return cosZenith > -0.05;
+
+}
+
+/* 昼夜境界 */
+
+function updateDayNightTerminator() {
+
+    const sun = getSunPosition();
+
+    const points = [];
+
+    const night = [];
+
+    const tanDec = Math.tan(sun.latRad || 0.000001);
+
+    for(let lon=-180;lon<=180;lon+=2) {
+
+        const dLon = (lon-sun.lon)*Math.PI/180;
+
+        let lat = Math.atan(
+
+            -Math.cos(dLon)/tanDec
+
+        )*180/Math.PI;
+
+        lat = Math.max(-85,Math.min(85,lat));
+
+        points.push([lat,lon]);
+
+    }
+
+    const darkPole = sun.lat >= 0 ? -85 : 85;
+
+    night.push([darkPole,-180]);
+
+    night.push(...points);
+
+    night.push([darkPole,180]);
+
+    terminatorLine.setLatLngs(points);
+
+    nightPolygon.setLatLngs(night);
+
+    return sun;
+
+}
+
+/* 軌道履歴 */
+
+const pastHistory = [];
+
+const MAX_HISTORY = 120;
+
+function splitAntimeridianSegments(points) {
+
+    if(!points.length) return [];
+
+    const segments = [];
+
+    let current = [points[0]];
+
+    for(let i=1;i<points.length;i++) {
+
+        const prev = points[i-1];
+
+        const curr = points[i];
+
+        if(Math.abs(curr[1]-prev[1])>180) {
+
+            segments.push(current);
+
+            current = [curr];
+
+        } else {
+
+            current.push(curr);
+
         }
 
-        // --- ISSデータリアルタイム取得（5秒ごと） ---
-        async function fetchISS() {
-            const sun = updateDayNightTerminator();
-            try {
-                const response = await fetch('https://api.wheretheiss.at/v1/satellites/25544');
-                const data = await response.json();
-                const lat = parseFloat(data.latitude);
-                const lon = parseFloat(data.longitude);
+    }
 
-                document.getElementById('lat-val').textContent = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}`;
-                document.getElementById('lon-val').textContent = `${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
-                document.getElementById('zone-val').textContent = getZoneName(lat, lon);
+    if(current.length) segments.push(current);
 
-                if (typeof data.altitude === "number") {
-                    document.getElementById('alt-val').textContent = `${data.altitude.toFixed(1)} km`;
-                }
-                if (typeof data.velocity === "number") {
-                    document.getElementById('vel-val').textContent = `${Math.round(data.velocity).toLocaleString()} km/h`;
-                }
+    return segments;
 
-                const linkEl = document.getElementById('link-status');
-                linkEl.textContent = "● ONLINE";
-                linkEl.style.color = "#00ff82";
+}
 
-                // 昼夜判定更新
-                currentDaylight = isPointInDaylight(lat, lon, sun);
-                const solarBadge = document.getElementById('solar-badge');
-                if (currentDaylight) {
-                    solarBadge.textContent = "SOLAR: DAYLIGHT";
-                    solarBadge.classList.remove('night');
-                } else {
-                    solarBadge.textContent = "SOLAR: NIGHT / ECLIPSE";
-                    solarBadge.classList.add('night');
-                }
+/* 簡易軌道予測 */
 
-                // 過去軌道履歴の更新
-                const lastPt = pastHistory[pastHistory.length - 1];
-                if (!lastPt || Math.abs(lastPt[0] - lat) > 0.01 || Math.abs(lastPt[1] - lon) > 0.01) {
-                    pastHistory.push([lat, lon]);
-                    if (pastHistory.length > MAX_HISTORY) {
-                        pastHistory.shift();
-                    }
-                }
-                pastTrackLine.setLatLngs(splitAntimeridianSegments(pastHistory));
+function computePredictedTrack(lat,lon,minutes=45,step=60) {
 
-                // 予測軌道の更新
-                const predSegments = computePredictedTrack(lat, lon, 45, 60);
-                predTrackLine.setLatLngs(predSegments);
+    const inclination = 51.64;
 
-                // マップ位置更新
-                const pos = [lat, lon];
-                marker.setLatLng(pos);
-                fovCircle.setLatLng(pos);
-                mainMap.panTo(pos, { animate: true, duration: 0.8 });
-                subMap.setView(pos, zooms[zoomIndex]);
-                renderSatellitePanel();
-            } catch (error) {
-                console.error("ISSデータ取得失敗:", error);
-                document.getElementById('zone-val').textContent = "CONNECTION ERROR";
-                const linkEl = document.getElementById('link-status');
-                linkEl.textContent = "● DEGRADED / RETRYING";
-                linkEl.style.color = "#ffaa00";
-                currentDaylight = isPointInDaylight(0, 0, sun);
-                renderSatellitePanel();
+    const period = 92.65*60;
+
+    const omega = 2*Math.PI/period;
+
+    const earthRotation = 360/86164.09;
+
+    const iRad = inclination*Math.PI/180;
+
+    const latRad = Math.max(
+
+        -iRad+0.0001,
+
+        Math.min(iRad-0.0001,lat*Math.PI/180)
+
+    );
+
+    let sinU = Math.sin(latRad)/Math.sin(iRad);
+
+    sinU = Math.max(-1,Math.min(1,sinU));
+
+    let u0 = Math.asin(sinU);
+
+    const previous =
+
+        pastHistory.length>=2
+
+        ? pastHistory[pastHistory.length-2]
+
+        : null;
+
+    const descending = previous
+
+        ? lat < previous[0]
+
+        : false;
+
+    if(descending) {
+
+        u0 = Math.PI-u0;
+
+    }
+
+    const points = [];
+
+    for(let dt=0;dt<=minutes*60;dt+=step) {
+
+        const u = u0+omega*dt;
+
+        const predLat = Math.asin(
+
+            Math.sin(iRad)*Math.sin(u)
+
+        );
+
+        const dLon = Math.atan2(
+
+            Math.cos(iRad)*Math.sin(u),
+
+            Math.cos(u)
+
+        );
+
+        let predLon =
+
+            lon+dLon*180/Math.PI-earthRotation*dt;
+
+        predLon =
+
+            ((predLon+180)%360+360)%360-180;
+
+        points.push([
+
+            predLat*180/Math.PI,
+
+            predLon
+
+        ]);
+
+    }
+
+    return splitAntimeridianSegments(points);
+
+}
+
+/* 表示状態 */
+
+let showSatellite = true;
+
+let viewMode = "SAT";
+
+let currentDaylight = true;
+
+const zoomBtn = $("zoom-toggle");
+
+const modeBtn = $("mode-toggle");
+
+const toggleBtn = $("img-toggle");
+
+const subMapDiv = $("sub-map");
+
+const liveFrame = $("live-frame");
+
+function renderSatellitePanel() {
+
+    const z = zooms[zoomIndex];
+
+    zoomBtn.textContent = `Z${z}`;
+
+    subMap.setZoom(z);
+
+    if(currentDaylight) {
+
+        subMapDiv.classList.remove("night-dim");
+
+        $("sub-illum-label").textContent = "ILLUM: DAYLIGHT";
+
+        $("sub-illum-label").style.color = "#00ff82";
+
+    } else {
+
+        subMapDiv.classList.add("night-dim");
+
+        $("sub-illum-label").textContent = "ILLUM: NIGHT / ECLIPSE";
+
+        $("sub-illum-label").style.color = "#ffcc55";
+
+    }
+
+    if(!showSatellite) {
+
+        toggleBtn.textContent = "IMG: OFF";
+
+        toggleBtn.classList.add("off");
+
+        subMapDiv.style.visibility = "hidden";
+
+        liveFrame.style.display = "none";
+
+        $("status-overlay").style.display = "flex";
+
+        $("status-title").textContent = "FEED DISABLED";
+
+        $("status-sub").textContent = "CLICK IMG: OFF TO RESTORE";
+
+        $("sub-mode-label").textContent = "VIEW: DISABLED";
+
+        return;
+
+    }
+
+    toggleBtn.textContent = "IMG: ON";
+
+    toggleBtn.classList.remove("off");
+
+    if(viewMode==="SAT") {
+
+        subMapDiv.style.visibility = "visible";
+
+        liveFrame.style.display = "none";
+
+        $("status-overlay").style.display = "none";
+
+        $("sub-mode-label").textContent =
+
+            currentDaylight
+
+            ? "VIEW: ARC-GIS IMAGERY"
+
+            : "VIEW: NIGHT DIMMED IMAGERY";
+
+    }
+
+    else if(viewMode==="LIVE") {
+
+        subMapDiv.style.visibility = "hidden";
+
+        if(LIVE_FEED_EMBED_URL) {
+
+            if(liveFrame.src!==LIVE_FEED_EMBED_URL) {
+
+                liveFrame.src = LIVE_FEED_EMBED_URL;
+
             }
+
+            liveFrame.style.display = "block";
+
+            $("status-overlay").style.display = "none";
+
+        } else {
+
+            liveFrame.style.display = "none";
+
+            $("status-overlay").style.display = "flex";
+
+            $("status-title").textContent =
+
+                "LIVE STREAM UNCONFIGURED";
+
+            $("status-sub").textContent =
+
+                "SET LIVE_FEED_EMBED_URL IN CODE";
+
         }
 
-        updateDayNightTerminator();
+        $("sub-mode-label").textContent = "VIEW: LIVE FEED";
+
+    }
+
+    else {
+
+        subMapDiv.style.visibility = "hidden";
+
+        liveFrame.style.display = "none";
+
+        $("status-overlay").style.display = "flex";
+
+        $("status-title").textContent =
+
+            currentDaylight
+
+            ? "SOLAR ILLUMINATION: ACTIVE"
+
+            : "ORBITAL NIGHT / ECLIPSE MODE";
+
+        $("status-sub").textContent =
+
+            currentDaylight
+
+            ? "SURFACE IMAGING OPTIMAL"
+
+            : "LOW LIGHT PASS";
+
+        $("sub-mode-label").textContent = "VIEW: ORBITAL STATUS";
+
+    }
+
+}
+
+toggleBtn.addEventListener("click",()=>{
+
+    showSatellite = !showSatellite;
+
+    renderSatellitePanel();
+
+});
+
+zoomBtn.addEventListener("click",()=>{
+
+    zoomIndex = (zoomIndex+1)%zooms.length;
+
+    renderSatellitePanel();
+
+});
+
+modeBtn.addEventListener("click",()=>{
+
+    const modes = ["SAT","LIVE","STATUS"];
+
+    viewMode =
+
+        modes[(modes.indexOf(viewMode)+1)%modes.length];
+
+    modeBtn.textContent = viewMode;
+
+    renderSatellitePanel();
+
+});
+
+/* 地域判定 */
+
+function getZoneName(lat,lon) {
+
+    if(lat>10 && lat<75 && lon>60 && lon<150)
+
+        return "ASIA / アジアンセクター";
+
+    if(lat>35 && lat<70 && lon>-10 && lon<60)
+
+        return "EUROPE / 欧州セクター";
+
+    if(lat>15 && lat<75 && lon>-168 && lon<-50)
+
+        return "NORTH AMERICA / 北米セクター";
+
+    if(lat>-55 && lat<15 && lon>-85 && lon<-35)
+
+        return "SOUTH AMERICA / 南米セクター";
+
+    if(lat>-35 && lat<35 && lon>-20 && lon<50)
+
+        return "AFRICA / アフリカセクター";
+
+    if(lat>-45 && lat<-10 && lon>110 && lon<155)
+
+        return "AUSTRALIA / 豪州セクター";
+
+    return "OCEANUS / 海洋セクター";
+
+}
+
+/* ISSデータ取得 */
+
+let fetching = false;
+
+async function fetchISS() {
+
+    if(fetching) return;
+
+    fetching = true;
+
+    const sun = updateDayNightTerminator();
+
+    const controller = new AbortController();
+
+    const timeout = setTimeout(
+
+        ()=>controller.abort(),
+
+        8000
+
+    );
+
+    try {
+
+        const response = await fetch(
+
+            "https://api.wheretheiss.at/v1/satellites/25544",
+
+            {
+
+                signal: controller.signal
+
+            }
+
+        );
+
+        if(!response.ok) {
+
+            throw new Error("API ERROR: "+response.status);
+
+        }
+
+        const data = await response.json();
+
+        const lat = Number(data.latitude);
+
+        const lon = Number(data.longitude);
+
+        if(!Number.isFinite(lat)||!Number.isFinite(lon)) {
+
+            throw new Error("INVALID POSITION DATA");
+
+        }
+
+        $("lat-val").textContent =
+
+            `${Math.abs(lat).toFixed(4)}° ${lat>=0?"N":"S"}`;
+
+        $("lon-val").textContent =
+
+            `${Math.abs(lon).toFixed(4)}° ${lon>=0?"E":"W"}`;
+
+        $("zone-val").textContent = getZoneName(lat,lon);
+
+        if(Number.isFinite(data.altitude)) {
+
+            $("alt-val").textContent =
+
+                data.altitude.toFixed(1)+" km";
+
+        }
+
+        if(Number.isFinite(data.velocity)) {
+
+            $("vel-val").textContent =
+
+                Math.round(data.velocity).toLocaleString()+" km/h";
+
+        }
+
+        $("link-status").textContent = "● ONLINE";
+
+        $("link-status").style.color = "#00ff82";
+
+        currentDaylight =
+
+            isPointInDaylight(lat,lon,sun);
+
+        const solar = $("solar-badge");
+
+        if(currentDaylight) {
+
+            solar.textContent = "SOLAR: DAYLIGHT";
+
+            solar.classList.remove("night");
+
+        } else {
+
+            solar.textContent = "SOLAR: NIGHT / ECLIPSE";
+
+            solar.classList.add("night");
+
+        }
+
+        const last = pastHistory[pastHistory.length-1];
+
+        if(!last ||
+
+           Math.abs(last[0]-lat)>0.01 ||
+
+           Math.abs(last[1]-lon)>0.01) {
+
+            pastHistory.push([lat,lon]);
+
+            if(pastHistory.length>MAX_HISTORY) {
+
+                pastHistory.shift();
+
+            }
+
+        }
+
+        pastTrackLine.setLatLngs(
+
+            splitAntimeridianSegments(pastHistory)
+
+        );
+
+        predTrackLine.setLatLngs(
+
+            computePredictedTrack(lat,lon,45,60)
+
+        );
+
+        const pos = [lat,lon];
+
+        marker.setLatLng(pos);
+
+        fovCircle.setLatLng(pos);
+
+        mainMap.panTo(pos,{
+
+            animate:true,
+
+            duration:.8
+
+        });
+
+        subMap.setView(pos,zooms[zoomIndex]);
+
         renderSatellitePanel();
-        fetchISS();
-        setInterval(fetchISS, 5000);
-    </script>
+
+    } catch(error) {
+
+        console.error("ISS DATA ERROR:",error);
+
+        $("zone-val").textContent = "CONNECTION ERROR";
+
+        $("link-status").textContent =
+
+            "● DEGRADED / RETRYING";
+
+        $("link-status").style.color = "#ffaa00";
+
+        currentDaylight =
+
+            isPointInDaylight(0,0,sun);
+
+        renderSatellitePanel();
+
+    } finally {
+
+        clearTimeout(timeout);
+
+        fetching = false;
+
+    }
+
+}
+
+/* 画面サイズ変更 */
+
+let resizeTimer;
+
+function resizeMaps() {
+
+    clearTimeout(resizeTimer);
+
+    resizeTimer = setTimeout(()=>{
+
+        mainMap.invalidateSize();
+
+        subMap.invalidateSize();
+
+    },150);
+
+}
+
+window.addEventListener("resize",resizeMaps);
+
+window.addEventListener("orientationchange",()=>{
+
+    setTimeout(resizeMaps,300);
+
+});
+
+/* 初期化 */
+
+updateDayNightTerminator();
+
+renderSatellitePanel();
+
+fetchISS();
+
+setInterval(fetchISS,5000);
+
+</script>
+
 </body>
+
 </html>
